@@ -74,7 +74,7 @@ def predicted_links():
 
 
 # ------------------------------------------------------------ send
-def _post(path, payload):
+def _post(path, payload, timeout=30, need_sent=False):
     """POST JSON to Mirsal. Success = HTTP 200 and "success": true. Secrets are never logged."""
     m = CFG['mirsal']
     url = m['base_url'].rstrip('/') + path
@@ -82,7 +82,7 @@ def _post(path, payload):
     headers['Content-Type'] = 'application/json; charset=utf-8'
     body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=30) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=timeout) as r:
             status, raw = r.status, r.read()
     except urllib.error.HTTPError as e:
         status, raw = e.code, e.read()
@@ -90,7 +90,7 @@ def _post(path, payload):
         j = json.loads(raw.decode('utf-8', 'replace'))
     except ValueError:
         j = {}
-    if status == 200 and j.get('success') is True:
+    if status == 200 and j.get('success') is True and (not need_sent or (j.get('data') or {}).get('status') == 'sent'):
         return True
     raise RuntimeError(f"mirsal HTTP {status}: {j.get('error') or j.get('message') or raw[:200].decode('utf-8', 'replace')}")
 
@@ -98,7 +98,7 @@ def _post(path, payload):
 def send_document(file_url, file_name, caption):
     m = CFG['mirsal']
     _post(m['document_path'], {m['to_field']: m['to'], 'documentUrl': file_url, 'mimetype': 'application/pdf',
-                               'fileName': file_name, 'caption': caption})
+                               'fileName': file_name, 'caption': caption}, timeout=90, need_sent=True)
     log('mirsal: document sent (200, success=true)')
 
 
