@@ -7,15 +7,15 @@ Run from cron (Mon-Thu, twice a day). Config: config.json next to this file (see
   jumaa_watch.py --init     mark everything currently published as already seen (no sending)
   jumaa_watch.py --test URL process one PDF URL and send it, ignoring the seen-list
 """
-import json, os, re, subprocess, sys, datetime, urllib.request, urllib.parse, uuid
+import json, os, re, subprocess, sys, datetime, urllib.request, urllib.error, urllib.parse, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(HERE, 'config.json')))
 # secrets come from the environment (GitHub Actions secrets) so they never live in the repo
-for k, env in (('token', 'MIRSAL_TOKEN'), ('to', 'MIRSAL_TO'), ('base_url', 'MIRSAL_BASE_URL'),
-               ('text_path', 'MIRSAL_TEXT_PATH'), ('to_field', 'MIRSAL_TO_FIELD'), ('text_field', 'MIRSAL_TEXT_FIELD')):
-    if os.environ.get(env):
-        CFG['mirsal'][k] = os.environ[env]
+for k, env in (('token', 'MIRSAL_API_KEY'), ('token', 'MIRSAL_TOKEN'), ('to', 'MIRSAL_NOTIFY_TO'), ('to', 'MIRSAL_TO'),
+               ('base_url', 'MIRSAL_BASE_URL'), ('text_path', 'MIRSAL_TEXT_PATH')):
+    if os.environ.get(env) and not CFG['mirsal'].get('_set_' + k):
+        CFG['mirsal'][k] = os.environ[env]; CFG['mirsal']['_set_' + k] = True
 SEND_ON = bool(CFG['mirsal'].get('token')) and bool(CFG['mirsal'].get('to')) and 'PUT-' not in CFG['mirsal'].get('token', 'PUT-')
 STATE = os.path.join(HERE, 'state.json')
 WORK = os.path.join(HERE, 'work'); os.makedirs(WORK, exist_ok=True)
@@ -105,19 +105,31 @@ def send_whatsapp(pdf_path, caption):
 
 
 def send_text(text, raise_errors=False):
+    """POST {"to","message"} to Mirsal. Success = HTTP 200 and "success": true. Secrets are never logged."""
     m = CFG['mirsal']
     if not m.get('text_path'):
         return False
     url = m['base_url'].rstrip('/') + m['text_path']
     headers = {k: v.format(token=m['token']) for k, v in m['headers'].items()}
-    headers['Content-Type'] = 'application/json'
-    body = json.dumps({m['to_field']: m['to'], m.get('text_field', 'message'): text, **m.get('extra_fields', {})}).encode()
+    headers['Content-Type'] = 'application/json; charset=utf-8'
+    body = json.dumps({m['to_field']: m['to'], m.get('text_field', 'message'): text}, ensure_ascii=False).encode('utf-8')
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=60) as r:
-            log('mirsal text ->', r.status, r.read().decode('utf-8', 'replace')[:300])
-        return True
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=30) as r:
+                status, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read()
+        try:
+            j = json.loads(raw.decode('utf-8', 'replace'))
+        except ValueError:
+            j = {}
+        if status == 200 and j.get('success') is True:
+            log('mirsal: sent (200, success=true)')
+            return True
+        err = j.get('error') or j.get('message') or raw[:200].decode('utf-8', 'replace')
+        raise RuntimeError(f'mirsal HTTP {status}: {err}')
     except Exception as e:
-        log('text send failed', e)
+        log('mirsal send failed:', e)
         if raise_errors: raise
         return False
 

@@ -24,12 +24,8 @@ jobs:
       - run: pip install -q pymupdf numpy hijridate && sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null
       - name: Check and convert
         env:
-          MIRSAL_TOKEN: ${{ secrets.MIRSAL_TOKEN }}
-          MIRSAL_TO: ${{ secrets.MIRSAL_TO }}
-          MIRSAL_BASE_URL: ${{ secrets.MIRSAL_BASE_URL }}
-          MIRSAL_TEXT_PATH: ${{ secrets.MIRSAL_TEXT_PATH }}
-          MIRSAL_TO_FIELD: ${{ secrets.MIRSAL_TO_FIELD }}
-          MIRSAL_TEXT_FIELD: ${{ secrets.MIRSAL_TEXT_FIELD }}
+          MIRSAL_API_KEY: ${{ secrets.MIRSAL_API_KEY }}
+          MIRSAL_NOTIFY_TO: ${{ secrets.MIRSAL_NOTIFY_TO }}
         run: |
           if [ -n "${{ github.event.inputs.url }}" ]; then python jumaa_watch.py --test "${{ github.event.inputs.url }}"; else python jumaa_watch.py; fi
       - name: Save results

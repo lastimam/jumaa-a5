@@ -10,12 +10,10 @@ Monday to Thursday, twice a day (08:30 and 16:30 Muscat), a GitHub Actions workf
 ## Mirsal settings (Settings → Secrets and variables → Actions)
 | Secret | Value |
 |---|---|
-| `MIRSAL_TOKEN` | API key for the wac-mirsal tenant |
-| `MIRSAL_TO` | WhatsApp number that receives the notification |
-| `MIRSAL_BASE_URL` | Optional. Default: `https://wacmirsal.qantrah.com/api/v1` |
-| `MIRSAL_TEXT_PATH` | Optional. Path for sending a text message. Default: `/messages/text` |
-| `MIRSAL_TO_FIELD` / `MIRSAL_TEXT_FIELD` | Optional. Field names in the request. Defaults: `to` / `message` |
+| `MIRSAL_API_KEY` | Mirsal API key (sent in the `X-API-Key` header) |
+| `MIRSAL_NOTIFY_TO` | Recipient's number: 968 followed by eight digits, no + |
 
+The request is `POST https://ajib.mirsal.om/api/v1/messages/send-text` with body `{"to","message"}`. It counts as successful only with HTTP 200 and `"success": true`. If sending fails (for example 503 "WhatsApp is not connected"), the sermon is not recorded as sent, and the next run tries again.
 Without the Secrets the work still happens and the file is saved in `out/`; only the message is skipped.
 
 ## Manual run

@@ -9,16 +9,16 @@
   "public_dir": "out",
   "public_url": "https://github.com/lastimam/jumaa-a5/raw/main/out",
   "mirsal": {
-    "base_url": "https://wacmirsal.qantrah.com/api/v1",
+    "base_url": "https://ajib.mirsal.om/api/v1",
     "headers": {
-      "Authorization": "Bearer {token}"
+      "X-API-Key": "{token}"
     },
     "mode": "multipart",
     "document_path": "/messages/document",
     "to_field": "to",
     "caption_field": "caption",
     "file_field": "file",
-    "text_path": "/messages/text",
+    "text_path": "/messages/send-text",
     "text_field": "message",
     "extra_fields": {}
   },
