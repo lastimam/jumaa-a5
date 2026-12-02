@@ -35,7 +35,7 @@ jobs:
       - name: Save results
         run: |
           git config user.name "jumaa-a5 bot"; git config user.email "actions@users.noreply.github.com"
-          git add out state.json
+          git add out src state.json 2>/dev/null || git add out state.json
           git diff --cached --quiet && exit 0
           git commit -m "Add A5 sermon $(date -u +%F)"
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

@@ -130,6 +130,9 @@ def process(url):
     if not data.startswith(b'%PDF'):
         raise RuntimeError(f'not a PDF ({ctype})')
     open(src, 'wb').write(data)
+    if CFG.get('archive_dir'):          # keep the original next to the A5 copy
+        ad = os.path.join(HERE, CFG['archive_dir']); os.makedirs(ad, exist_ok=True)
+        open(os.path.join(ad, name), 'wb').write(data)
     stem = os.path.splitext(name)[0]
     out = os.path.join(WORK, f'خطبة-الجمعة-{stem}-A5.pdf')
     res_path = os.path.join(WORK, stem + '.json')
