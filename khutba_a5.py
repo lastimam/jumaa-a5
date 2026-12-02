@@ -212,7 +212,7 @@ def extract(doc):
             lines_out.append(dict(page=pno, base=l['base'], band=l['band'], x0=l['x0'], x1=l['x1'], units=units))
         if A['sep']:
             sep = A['sep']
-            fs = [s for s in spans if s['size'] < 9 and sep < s['origin'][1] < sep + 40 and not is_deco(s) and txt(s).strip()]
+            fs = [s for s in spans if s['size'] < 9 and sep < s['origin'][1] < A['info']['strip_top'] + 12 and not is_deco(s) and txt(s).strip()]
             rows = {}
             for s in fs: rows.setdefault(round(s['origin'][1]), []).append(s)
             for n, y in enumerate(sorted(rows), 1):
@@ -357,6 +357,12 @@ def main():
         S = 0.9; pages, out, P = layout(L, S); chosen = (S, pages, out, P)
         problems.append(f'does not fit in {a.max_pages} pages even at 90% ({len(pages)} pages)')
     S, pages, out, P = chosen
+    fkeys = {(f['page'], f['num']) for f in L['foot']}
+    refkeys = {(l['page'], n) for l in L['lines'] for u in l['units'] for n in u['refs']}
+    if refkeys - fkeys:
+        problems.append('footnote missing for reference(s): ' + ', '.join(f'p{p+1}#{n}' for p, n in sorted(refkeys - fkeys)))
+    if fkeys - refkeys:
+        problems.append('footnote without reference: ' + ', '.join(f'p{p+1}#{n}' for p, n in sorted(fkeys - refkeys)))
     placed = [(u['page'], u['base'], u['x0']) for ln in out for u in ln['units']]
     srcorder = [(l['page'], l['base'], u['x0']) for l in L['lines'] for u in l['units']]
     if placed != srcorder:
