@@ -1,0 +1,21 @@
+{
+  "index_urls": ["https://www.mara.gov.om/jumaa/"],
+  "pdf_url_regex": "jumaa",
+  "predict_pattern": "https://www.mara.gov.om/jumaa/images/jumaa{y}/{d}-{m}-{y}.pdf",
+  "max_pages": 8,
+  "notify": "text",
+  "public_dir": "out",
+  "public_url": "https://github.com/lastimam/jumaa-a5/raw/main/out",
+  "mirsal": {
+    "base_url": "https://wacmirsal.qantrah.com/api/v1",
+    "headers": {"Authorization": "Bearer {token}"},
+    "mode": "multipart",
+    "document_path": "/messages/document",
+    "to_field": "to",
+    "caption_field": "caption",
+    "file_field": "file",
+    "text_path": "/messages/text",
+    "text_field": "message",
+    "extra_fields": {}
+  }
+}

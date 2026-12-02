@@ -1,0 +1,41 @@
+name: jumaa-a5
+on:
+  schedule:
+    - cron: '30 4,12 * * 1-4'     # Mon-Thu 08:30 and 16:30 Muscat (UTC+4)
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Process this sermon PDF URL now (optional)'
+        required: false
+  push:
+    branches: [main]
+    paths: ['.github/workflows/**', '*.py', 'config.json', 'state.json']
+permissions:
+  contents: write
+concurrency: jumaa-a5
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pymupdf numpy hijridate && sudo apt-get install -y -qq fonts-freefont-ttf >/dev/null
+      - name: Check and convert
+        env:
+          MIRSAL_TOKEN: ${{ secrets.MIRSAL_TOKEN }}
+          MIRSAL_TO: ${{ secrets.MIRSAL_TO }}
+          MIRSAL_BASE_URL: ${{ secrets.MIRSAL_BASE_URL }}
+          MIRSAL_TEXT_PATH: ${{ secrets.MIRSAL_TEXT_PATH }}
+          MIRSAL_TO_FIELD: ${{ secrets.MIRSAL_TO_FIELD }}
+          MIRSAL_TEXT_FIELD: ${{ secrets.MIRSAL_TEXT_FIELD }}
+        run: |
+          if [ -n "${{ github.event.inputs.url }}" ]; then python jumaa_watch.py --test "${{ github.event.inputs.url }}"; else python jumaa_watch.py; fi
+      - name: Save results
+        run: |
+          git config user.name "jumaa-a5 bot"; git config user.email "actions@users.noreply.github.com"
+          git add out state.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Add A5 sermon $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
