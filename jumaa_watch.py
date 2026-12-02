@@ -74,64 +74,76 @@ def predicted_links():
 
 
 # ------------------------------------------------------------ send
-def send_whatsapp(pdf_path, caption):
-    """Send the PDF as a WhatsApp document through the Mirsal (WA-Connect) tenant API.
-    Endpoint and field names come from config.json -> "mirsal" so they can be matched to the API
-    without touching code."""
+def _post(path, payload):
+    """POST JSON to Mirsal. Success = HTTP 200 and "success": true. Secrets are never logged."""
     m = CFG['mirsal']
-    url = m['base_url'].rstrip('/') + m['document_path']
-    fields = {m['to_field']: m['to'], m['caption_field']: caption}
-    fields.update(m.get('extra_fields', {}))
+    url = m['base_url'].rstrip('/') + path
     headers = {k: v.format(token=m['token']) for k, v in m['headers'].items()}
-    if m.get('mode', 'multipart') == 'multipart':
-        bnd = uuid.uuid4().hex; body = b''
-        for k, v in fields.items():
-            body += f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-        name = os.path.basename(pdf_path)
-        body += (f'--{bnd}\r\nContent-Disposition: form-data; name="{m["file_field"]}"; '
-                 f'filename="{urllib.parse.quote(name)}"\r\nContent-Type: application/pdf\r\n\r\n').encode()
-        body += open(pdf_path, 'rb').read() + f'\r\n--{bnd}--\r\n'.encode()
-        headers['Content-Type'] = f'multipart/form-data; boundary={bnd}'
-    else:   # json with base64 file
-        import base64
-        fields[m['file_field']] = base64.b64encode(open(pdf_path, 'rb').read()).decode()
-        fields[m.get('filename_field', 'filename')] = os.path.basename(pdf_path)
-        body = json.dumps(fields).encode(); headers['Content-Type'] = 'application/json'
-    req = urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST')
-    with urllib.request.urlopen(req, timeout=120) as r:
-        resp = r.read().decode('utf-8', 'replace')
-    log('mirsal ->', r.status, resp[:300])
-    return True
+    headers['Content-Type'] = 'application/json; charset=utf-8'
+    body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=30) as r:
+            status, raw = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        status, raw = e.code, e.read()
+    try:
+        j = json.loads(raw.decode('utf-8', 'replace'))
+    except ValueError:
+        j = {}
+    if status == 200 and j.get('success') is True:
+        return True
+    raise RuntimeError(f"mirsal HTTP {status}: {j.get('error') or j.get('message') or raw[:200].decode('utf-8', 'replace')}")
+
+
+def send_document(file_url, file_name, caption):
+    m = CFG['mirsal']
+    _post(m['document_path'], {m['to_field']: m['to'], 'documentUrl': file_url, 'mimetype': 'application/pdf',
+                               'fileName': file_name, 'caption': caption})
+    log('mirsal: document sent (200, success=true)')
 
 
 def send_text(text, raise_errors=False):
-    """POST {"to","message"} to Mirsal. Success = HTTP 200 and "success": true. Secrets are never logged."""
     m = CFG['mirsal']
     if not m.get('text_path'):
         return False
-    url = m['base_url'].rstrip('/') + m['text_path']
-    headers = {k: v.format(token=m['token']) for k, v in m['headers'].items()}
-    headers['Content-Type'] = 'application/json; charset=utf-8'
-    body = json.dumps({m['to_field']: m['to'], m.get('text_field', 'message'): text}, ensure_ascii=False).encode('utf-8')
     try:
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, data=body, headers={**UA, **headers}, method='POST'), timeout=30) as r:
-                status, raw = r.status, r.read()
-        except urllib.error.HTTPError as e:
-            status, raw = e.code, e.read()
-        try:
-            j = json.loads(raw.decode('utf-8', 'replace'))
-        except ValueError:
-            j = {}
-        if status == 200 and j.get('success') is True:
-            log('mirsal: sent (200, success=true)')
-            return True
-        err = j.get('error') or j.get('message') or raw[:200].decode('utf-8', 'replace')
-        raise RuntimeError(f'mirsal HTTP {status}: {err}')
+        _post(m['text_path'], {m['to_field']: m['to'], m.get('text_field', 'message'): text})
+        log('mirsal: text sent (200, success=true)')
+        return True
     except Exception as e:
-        log('mirsal send failed:', e)
+        log('mirsal text failed:', e)
         if raise_errors: raise
         return False
+
+
+def publish(path):
+    """Commit + push the A5 file so its public URL exists before Mirsal fetches it (CI only)."""
+    if not os.environ.get('GITHUB_ACTIONS'):
+        return
+    rel = os.path.relpath(path, HERE)
+    def g(*a): return subprocess.run(['git', '-C', HERE, *a], capture_output=True, text=True)
+    g('add', rel)
+    if g('diff', '--cached', '--quiet').returncode == 0:
+        return
+    g('-c', 'user.name=jumaa-a5 bot', '-c', 'user.email=actions@users.noreply.github.com', 'commit', '-q', '-m', f'Add {os.path.basename(path)}')
+    for _ in range(3):
+        g('pull', '--rebase', '-q')
+        if g('push', '-q').returncode == 0:
+            return
+    raise RuntimeError('git push of the A5 file failed')
+
+
+def wait_public(url, tries=24):
+    import time
+    for _ in range(tries):
+        try:
+            data, _ = get(url, timeout=30)
+            if data.startswith(b'%PDF'):
+                return True
+        except Exception:
+            pass
+        time.sleep(5)
+    return False
 
 
 # ------------------------------------------------------------ process
@@ -154,27 +166,26 @@ def process(url):
     if r.returncode not in (0, 2):
         raise RuntimeError('conversion failed: ' + (r.stderr or r.stdout)[-800:])
     res = json.load(open(res_path))
-    cap = f"خطبة الجمعة {stem} — نسخة A5 للطباعة ({res['pages']} صفحات، خط ≈{res['font_pt']} نقطة)."
-    if CFG.get('notify', 'text') == 'text':
-        # publish the A5 file on the server and send a text message with its link
-        import shutil
-        pub = f'jumaa-{stem}-A5.pdf'
-        CFG['public_dir'] = os.path.join(HERE, CFG['public_dir']) if not os.path.isabs(CFG['public_dir']) else CFG['public_dir']
-        os.makedirs(CFG['public_dir'], exist_ok=True)
-        shutil.copyfile(out, os.path.join(CFG['public_dir'], pub))
-        os.chmod(os.path.join(CFG['public_dir'], pub), 0o644)
-        cap += '\nللتنزيل: ' + CFG['public_url'].rstrip('/') + '/' + pub
+    pub = f'jumaa-{stem}-A5.pdf'
+    pubdir = CFG['public_dir'] if os.path.isabs(CFG['public_dir']) else os.path.join(HERE, CFG['public_dir'])
+    os.makedirs(pubdir, exist_ok=True)
+    import shutil
+    shutil.copyfile(out, os.path.join(pubdir, pub))
+    link = CFG['public_url'].rstrip('/') + '/' + pub
+    cap = f"خطبة الجمعة {stem} — نسخة A5 للطباعة ({res['pages']} صفحات)"
     if not res['ok']:
         cap += '\n⚠️ الفحص الآلي لاحظ ما يستحق المراجعة قبل الطباعة: ' + '؛ '.join(res['problems'])
-    cap += '\nالأصل: ' + url
-    log('message:\n' + cap)
     if not SEND_ON:
         log('Mirsal secrets not set - WhatsApp message skipped')
-    elif CFG.get('notify', 'text') == 'text':
-        if not send_text(cap, raise_errors=True):
-            raise RuntimeError('mirsal text_path not configured')
-    else:
-        send_whatsapp(out, cap)
+        return res
+    publish(os.path.join(pubdir, pub))
+    if os.environ.get('GITHUB_ACTIONS') and not wait_public(link):
+        raise RuntimeError('A5 file not reachable at its public URL yet')
+    try:
+        send_document(link, pub, cap)
+    except Exception as e:
+        log('document send failed, falling back to a text link:', e)
+        send_text(cap + '\nللتنزيل: ' + link, raise_errors=True)
     return res
 
 
