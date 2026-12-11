@@ -6,5 +6,11 @@
   "https://www.mara.gov.om/jumaa/images/jumaa1448/19-05-1448.pdf",
   "https://www.mara.gov.om/jumaa/images/jumaa1448/24-06-1448.pdf",
   "https://www.mara.gov.om/jumaa/images/jumaa1448/17-06-1448.pdf"
- ]
+ ],
+ "fail": {
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/01-07-1448.pdf": 1
+ },
+ "last_error": {
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/01-07-1448.pdf": "2026-12-11 06:27 mirsal HTTP 500: bad-request"
+ }
 }
