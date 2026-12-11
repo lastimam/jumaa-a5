@@ -1,7 +1,9 @@
 name: jumaa-a5
 on:
   schedule:
-    - cron: '30 4,12 * * 1-4'     # Mon-Thu 08:30 and 16:30 Muscat (UTC+4)
+    # GitHub runs scheduled jobs late or skips them under load, so check hourly
+    # (Mon-Fri, 07:17-20:17 Muscat). A run with nothing new does nothing.
+    - cron: '17 3-16 * * 1-5'
   workflow_dispatch:
     inputs:
       url:

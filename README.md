@@ -1,6 +1,6 @@
 # jumaa-a5
 
-Monday to Thursday, twice a day (08:30 and 16:30 Muscat), a GitHub Actions workflow checks the Friday-sermon page of the Ministry of Awqaf (mara.gov.om/jumaa). When a new sermon appears it:
+Every hour from 07:17 to 20:17 Muscat time, Monday to Friday, a GitHub Actions workflow checks the Friday-sermon page of the Ministry of Awqaf (mara.gov.om/jumaa). When a new sermon appears it:
 
 1. downloads the PDF;
 2. converts it to **A5, at most 8 pages**, with larger text and the original header kept. No word is re-typed: the original words themselves are moved as vector shapes, then the script checks that every word is present and in order;
