@@ -9,7 +9,7 @@
   "public_dir": "out",
   "public_url": "https://github.com/lastimam/jumaa-a5/raw/main/out",
   "mirsal": {
-    "base_url": "https://wacmirsal.mirsal.om/api/v1",
+    "base_url": "https://wacmirsal.qantrah.com/api/v1",
     "headers": {
       "X-API-Key": "{token}"
     },
