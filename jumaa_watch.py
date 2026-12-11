@@ -16,6 +16,13 @@ for k, env in (('token', 'MIRSAL_API_KEY'), ('token', 'MIRSAL_TOKEN'), ('to', 'M
                ('base_url', 'MIRSAL_BASE_URL'), ('text_path', 'MIRSAL_TEXT_PATH')):
     if os.environ.get(env) and not CFG['mirsal'].get('_set_' + k):
         CFG['mirsal'][k] = os.environ[env]; CFG['mirsal']['_set_' + k] = True
+def _clean_number(n):
+    d = re.sub(r'\D', '', n or '')          # drop +, spaces, dashes, newlines
+    if d.startswith('00'): d = d[2:]
+    if len(d) == 8: d = '968' + d            # local Omani number
+    return d
+CFG['mirsal']['to'] = _clean_number(CFG['mirsal'].get('to'))
+NUM_SHAPE = f"{len(CFG['mirsal']['to'])} digits, starts {CFG['mirsal']['to'][:3]}" if CFG['mirsal']['to'] else 'empty'
 SEND_ON = bool(CFG['mirsal'].get('token')) and bool(CFG['mirsal'].get('to')) and 'PUT-' not in CFG['mirsal'].get('token', 'PUT-')
 STATE = os.path.join(HERE, 'state.json')
 WORK = os.path.join(HERE, 'work'); os.makedirs(WORK, exist_ok=True)
@@ -185,7 +192,10 @@ def process(url):
         send_document(link, pub, cap)
     except Exception as e:
         log('document send failed, falling back to a text link:', e)
-        send_text(cap + '\nللتنزيل: ' + link, raise_errors=True)
+        try:
+            send_text(cap + '\nللتنزيل: ' + link, raise_errors=True)
+        except Exception as e2:
+            raise RuntimeError(f'document: {e} | text: {e2}')
     return res
 
 
@@ -216,7 +226,7 @@ def main():
         except Exception as e:
             log('FAILED', u, e)
             fails = st.setdefault('fail', {}); fails[u] = fails.get(u, 0) + 1
-            st.setdefault('last_error', {})[u] = f"{datetime.datetime.now():%Y-%m-%d %H:%M} {e}"[:300]
+            st.setdefault('last_error', {})[u] = f"{datetime.datetime.now():%Y-%m-%d %H:%M} {e} [to: {NUM_SHAPE}]"[:300]
             save_state(st)
             if fails[u] == 1 and SEND_ON:
                 send_text(f'تعذّر تجهيز خطبة الجمعة تلقائيًا: {u}\n{e}')
