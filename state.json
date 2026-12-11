@@ -5,7 +5,8 @@
   "https://www.mara.gov.om/jumaa/images/jumaa1448/26-05-1448.pdf",
   "https://www.mara.gov.om/jumaa/images/jumaa1448/19-05-1448.pdf",
   "https://www.mara.gov.om/jumaa/images/jumaa1448/24-06-1448.pdf",
-  "https://www.mara.gov.om/jumaa/images/jumaa1448/17-06-1448.pdf"
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/17-06-1448.pdf",
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/01-07-1448.pdf"
  ],
  "last_error": {
   "https://www.mara.gov.om/jumaa/images/jumaa1448/01-07-1448.pdf": "2026-12-11 11:14 document: mirsal HTTP 401: The provided API key is invalid or inactive | text: mirsal HTTP 401: The provided API key is invalid or inactive [to: 11 digits, starts 968]"
