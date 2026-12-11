@@ -215,7 +215,9 @@ def main():
             st['seen'].append(u); save_state(st)
         except Exception as e:
             log('FAILED', u, e)
-            fails = st.setdefault('fail', {}); fails[u] = fails.get(u, 0) + 1; save_state(st)
+            fails = st.setdefault('fail', {}); fails[u] = fails.get(u, 0) + 1
+            st.setdefault('last_error', {})[u] = f"{datetime.datetime.now():%Y-%m-%d %H:%M} {e}"[:300]
+            save_state(st)
             if fails[u] == 1 and SEND_ON:
                 send_text(f'تعذّر تجهيز خطبة الجمعة تلقائيًا: {u}\n{e}')
     log('done;', len(urls), 'links on page')
