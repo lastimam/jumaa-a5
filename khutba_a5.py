@@ -223,6 +223,32 @@ def extract(doc):
 
 
 # ------------------------------------------------------------------ self-check
+MIN_SPECK = 12   # px at Z=8 (~0.19 pt^2); the smallest real dot or haraka is ~30+ px
+
+
+def significant(mask):
+    """Total area of uncovered ink islands big enough to matter.
+    Slivers smaller than MIN_SPECK (the clipped edge of a stroke) are ignored."""
+    ys, xs = np.nonzero(mask)
+    if len(ys) == 0:
+        return 0
+    if len(ys) > 200000:
+        return int(len(ys))
+    left = set(zip(ys.tolist(), xs.tolist())); total = 0
+    while left:
+        stack = [left.pop()]; n = 0
+        while stack:
+            y, x = stack.pop(); n += 1
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    q = (y + dy, x + dx)
+                    if q in left:
+                        left.remove(q); stack.append(q)
+        if n >= MIN_SPECK:
+            total += n
+    return total
+
+
 def verify(doc, L):
     problems = []
     for pno, p in enumerate(doc):
@@ -238,7 +264,7 @@ def verify(doc, L):
                 cov[int(y0 * Z):int(np.ceil(y1 * Z)), int((u['x0'] - 0.45) * Z):int(np.ceil((u['x1'] + 0.45) * Z))] += 1
         region = np.zeros(img.shape, bool)
         region[int(ls[0]['band'][0] * Z):int(ls[-1]['band'][1] * Z), :] = True
-        miss = int((img & region & (cov == 0)).sum()); dbl = int((img & (cov > 1)).sum())
+        miss = significant(img & region & (cov == 0)); dbl = int((img & (cov > 1)).sum())
         if miss or dbl:
             problems.append(f'page {pno+1}: uncovered={miss} double={dbl}')
     return problems
