@@ -10,9 +10,9 @@
  ],
  "last_error": {
   "https://www.mara.gov.om/jumaa/images/jumaa1448/01-07-1448.pdf": "2026-12-11 11:14 document: mirsal HTTP 401: The provided API key is invalid or inactive | text: mirsal HTTP 401: The provided API key is invalid or inactive [to: 11 digits, starts 968]",
-  "https://www.mara.gov.om/jumaa/images/jumaa1448/08-07-1448.pdf": "2026-12-16 22:39 document: mirsal HTTP 503: WhatsApp is not connected | text: mirsal HTTP 503: WhatsApp is not connected [to: 11 digits, starts 968]"
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/08-07-1448.pdf": "2026-12-17 09:53 document: mirsal HTTP 503: WhatsApp is not connected | text: mirsal HTTP 503: WhatsApp is not connected [to: 11 digits, starts 968]"
  },
  "fail": {
-  "https://www.mara.gov.om/jumaa/images/jumaa1448/08-07-1448.pdf": 1
+  "https://www.mara.gov.om/jumaa/images/jumaa1448/08-07-1448.pdf": 2
  }
 }
