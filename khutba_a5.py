@@ -112,6 +112,10 @@ def analyse_page(pno, p):
             strip_top = fo - 9 + r0 / Z
     if ox:
         masks.append([ox[0], strip_top - 25, ox[1], 842]); apply(masks[-1])
+    for dr in p.get_drawings():
+        r = dr['rect']
+        if r.y0 > strip_top - 30 and r.width < 80 and r.height > 5:
+            masks.append([r.x0 - 2, r.y0 - 2, r.x1 + 2, r.y1 + 2]); apply(masks[-1])
     info['masks'] = masks
     info['strip_top'] = strip_top
     # ---- footnote separator
@@ -120,6 +124,10 @@ def analyse_page(pno, p):
         t = txt(s)
         if s['origin'][1] > 700 and len(t) >= 10 and t.strip(' _\xa0') == '' and not is_deco(s) and s['size'] >= 10:
             sep = s['bbox'][1] if sep is None else min(sep, s['bbox'][1])
+    for dr in p.get_drawings():                 # newer files draw the separator as a vector line
+        r = dr['rect']
+        if r.y0 > 600 and r.width > 100 and r.height < 2.5 and r.x1 > p.rect.width * 0.75:
+            sep = r.y0 if sep is None else min(sep, r.y0)
     bottom = sep if sep else strip_top - 1
     return dict(spans=spans, img=img, info=info, sep=sep, bottom=bottom)
 
@@ -212,7 +220,7 @@ def extract(doc):
             lines_out.append(dict(page=pno, base=l['base'], band=l['band'], x0=l['x0'], x1=l['x1'], units=units))
         if A['sep']:
             sep = A['sep']
-            fs = [s for s in spans if s['size'] < 9 and sep < s['origin'][1] < A['info']['strip_top'] + 12 and not is_deco(s) and txt(s).strip()]
+            fs = [s for s in spans if s['size'] < 10.5 and sep < s['origin'][1] < A['info']['strip_top'] + 12 and not is_deco(s) and txt(s).strip()]
             rows = {}
             for s in fs: rows.setdefault(round(s['origin'][1]), []).append(s)
             for n, y in enumerate(sorted(rows), 1):
