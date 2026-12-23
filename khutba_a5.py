@@ -163,6 +163,7 @@ def extract(doc):
             if not any(c['c'].strip() and c['c'] not in '\u200f\u200e\u200b\u200c\u200d\ufeff' for c in chars):
                 continue   # whitespace-only line
             lines.append(dict(base=base, spaces=spaces, x0=min(b[0] for b in ink), x1=max(b[2] for b in ink),
+                              text=''.join(c['c'] for c in chars).strip(),
                               refs=[(c['bbox'], c['c']) for s in ss if 10 < s['size'] < 12 for c in s['chars'] if c['c'].isdigit()]))
         cap = min(bottom - 1, A['info']['strip_top'] - 0.5)
         for i, l in enumerate(lines):
@@ -217,7 +218,7 @@ def extract(doc):
                 if (img[int(t * Z):int(bt * Z), xa:xb] < INK).any():
                     units.append(u)
             units.sort(key=lambda u: -u['x1'])
-            lines_out.append(dict(page=pno, base=l['base'], band=l['band'], x0=l['x0'], x1=l['x1'], units=units))
+            lines_out.append(dict(page=pno, base=l['base'], band=l['band'], x0=l['x0'], x1=l['x1'], units=units, text=l['text']))
         if A['sep']:
             sep = A['sep']
             fs = [s for s in spans if s['size'] < 10.5 and sep < s['origin'][1] < A['info']['strip_top'] + 12 and not is_deco(s) and txt(s).strip()]
@@ -284,13 +285,22 @@ def layout(L, S):
     R = max(l['x1'] for l in L['lines']); Lm = min(l['x0'] for l in L['lines'])
     mid = (R + Lm) / 2
     paras = []; prev = None
+    TERMINAL = set('.:!؟?»"*،؛)')
+    def ended(t):                       # does the line's sentence end here? (text may come out in visual order)
+        t = (t or '').strip()
+        return not t or t[-1] in TERMINAL or t[0] in TERMINAL
     for l in L['lines']:
-        if prev is None or l['x1'] < R - 8 or prev['x0'] > Lm + 25:
+        # a short centred line that finishes the previous, unfinished sentence (e.g. "البرُّ الكريم.")
+        # continues that paragraph instead of starting a new one
+        tail = (prev is not None and prev['x0'] <= Lm + 25 and not ended(prev.get('text'))
+                and l['x1'] < R - 30 and l['x0'] > Lm + 30 and '*' not in (l.get('text') or ''))
+        if not tail and (prev is None or l['x1'] < R - 8 or prev['x0'] > Lm + 25):
             paras.append(dict(lines=[], indent=(R - l['x1']) * S if R - 23 < l['x1'] < R - 8 else 0))
         paras[-1]['lines'].append(l); prev = l
+        if tail: paras[-1]['joined'] = True
     for p in paras:
         last = p['lines'][-1]; c = (last['x0'] + last['x1']) / 2
-        p['center'] = last['x0'] > Lm + 65 and abs(c - mid) < 15 and last['x1'] < R - 30
+        p['center'] = (not p.get('joined')) and last['x0'] > Lm + 65 and abs(c - mid) < 15 and last['x1'] < R - 30
         p['units'] = [dict(u, page=l['page'], base=l['base']) for l in p['lines'] for u in l['units']]
     out = []
     for pi, p in enumerate(paras):
